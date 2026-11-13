@@ -61,7 +61,7 @@ Bump the `v*` prefix in the relevant workflow to force a cold rebuild.
 | Cache | Key inputs | Scope | ~Size |
 |---|---|---|---|
 | `yarn-v1` — node_modules | `yarn.lock` + OS + Node major | cross-platform | ~400 MB |
-| `gem-v1` — fastlane gems | `Gemfile.lock` + OS | per-platform | ~33 MB |
+| `gem-v2` — fastlane gems | `Gemfile.lock` + runner image + Ruby install path | per-image, per-Ruby | ~33 MB |
 | `cocoapods-v1` — pod downloads | `yarn.lock` + OS | iOS only | ~200 MB |
 | `gradle-v1` — deps + build cache | `yarn.lock` + OS | Android only | ~500 MB |
 | `cas-ios-v1` — Xcode compilation cache (LLVM CAS) | Xcode version + run id (rolling) | iOS device builds | grows over time |

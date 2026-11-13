@@ -7,16 +7,31 @@ runs:
   using: composite
   steps:
     - name: Setup Ruby & Bundler
+      id: ruby
       uses: ruby/setup-ruby@v1
       with:
         ruby-version: "3.2"
+
+    # Native gem extensions link to libruby by absolute path and to the image's
+    # system libraries, so the key carries the OS release (e.g. macos-26,
+    # ubuntu-26.04) and the exact Ruby install (ruby-prefix includes version and arch).
+    - name: Resolve gem cache scope
+      id: gem-scope
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = "macOS" ]; then
+          image="macos-$(sw_vers -productVersion | cut -d. -f1)"
+        else
+          image="$(. /etc/os-release && echo "${ID}-${VERSION_ID}")"
+        fi
+        echo "image=$image" >> "$GITHUB_OUTPUT"
 
     - name: Cache Ruby gems
       uses: actions/cache@v5
       with:
         path: real-code/fastlane/vendor/bundle
-        key: gem-v1-${{ runner.os }}-${{ hashFiles('real-code/fastlane/Gemfile.lock') }}
-        restore-keys: gem-v1-${{ runner.os }}-
+        key: gem-v2-${{ steps.gem-scope.outputs.image }}-${{ steps.ruby.outputs.ruby-prefix }}-${{ hashFiles('real-code/fastlane/Gemfile.lock') }}
+        restore-keys: gem-v2-${{ steps.gem-scope.outputs.image }}-${{ steps.ruby.outputs.ruby-prefix }}-
 
     - name: Install fastlane gems
       shell: bash
