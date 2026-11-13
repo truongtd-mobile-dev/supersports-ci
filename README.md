@@ -38,7 +38,7 @@ Composite actions (.github/actions/):
   setup-env            — .env fetched from Passbolt (the only env source;
                          Firebase config is committed in the app repo)
   setup-js             — Node 24, node_modules cache, yarn install
-  setup-ruby-fastlane  — Ruby 3.2.6, gem cache, bundle install
+  setup-ruby-fastlane  — Ruby 3.2.x (latest patch), gem cache, bundle install
   notify-failure       — POST failure notification to webhook
 ```
 

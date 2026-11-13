@@ -1,6 +1,6 @@
 name: Setup Ruby + fastlane
 description: >-
-  Install Ruby 3.2.6, restore the bundler cache, and install the fastlane gems
+  Install the latest Ruby 3.2.x, restore the bundler cache, and install the fastlane gems
   in real-code/fastlane.
 
 runs:
@@ -9,7 +9,7 @@ runs:
     - name: Setup Ruby & Bundler
       uses: ruby/setup-ruby@v1
       with:
-        ruby-version: "3.2.6"
+        ruby-version: "3.2"
 
     - name: Cache Ruby gems
       uses: actions/cache@v5
