@@ -10,13 +10,14 @@ build time. Build logic (prebuild, gym, gradle) is driven by Fastlane — the
 
 ## Entry Points
 
-Three `workflow_dispatch` workflows appear in the **Actions** tab:
+Four `workflow_dispatch` workflows appear in the **Actions** tab:
 
 | Workflow | File | Inputs | Produces |
 |---|---|---|---|
-| **Internal Testing** | `internal-testing.yml` | `branch`, `environment` (staging\|live) | iOS ad-hoc IPA + Android APK in parallel |
+| **Internal Testing** | `internal-testing.yml` | `branch`, `environment` (staging\|live), `env_profile` (default\|loyalty) | iOS ad-hoc IPA + Android APK in parallel |
 | **TestFlight** | `testflight.yml` | `branch`, `environment` (staging\|live) | iOS TestFlight upload |
 | **AAB** | `aab.yml` | `branch` | Android App Bundle (always live) |
+| **Maestro** | `maestro.yml` | `branch`, `environment` (live\|staging, default live), `env_profile` (default\|loyalty) | iOS simulator `.app` + Android APK (arm64 + x86_64, runs on emulators), uploaded to Drive |
 
 Default branch for all workflows: `develop`.
 
@@ -35,6 +36,8 @@ aab.yml              ───┘         └── composite actions (see below
 
 Composite actions (.github/actions/):
   checkout-source      — SSH trust + shallow clone from Gitea
+  check-env-profile    — validates (environment, env_profile) and resolves the
+                         Passbolt resource override for a non-default profile
   setup-env            — .env fetched from Passbolt (the only env source;
                          Firebase config is committed in the app repo)
   setup-js             — Node 24, node_modules cache, yarn install
@@ -115,6 +118,7 @@ degrades to permanently-cold (but green) builds.
 | `PASSBOLT_PASSPHRASE` | Base64-encoded key passphrase (same encoding as local `.env.passbolt`) |
 | `PASSBOLT_RESOURCE_ID_STAGING` | Resource id holding the staging `.env` content |
 | `PASSBOLT_RESOURCE_ID_PRODUCTION` | Resource id holding the production `.env` content |
+| `PASSBOLT_RESOURCE_ID_LOYALTY` | Resource id holding the loyalty profile `.env` content. Used only with `env_profile=loyalty` (staging only) |
 
 ### Environment-scoped — `staging` and `live`
 
@@ -136,6 +140,43 @@ degrades to permanently-cold (but green) builds.
 |---|---|
 | `GG_DRIVE_FOLDER_ID` | Root Google Drive folder ID for artifact uploads |
 | `PROJECT_NAME` | Project name used in Drive folder structure and notifications |
+
+---
+
+## Env Profiles
+
+`env_profile` (Internal Testing and Maestro) builds the **staging** app with a
+different `.env`. `default` is the normal build. `loyalty` fetches the env from
+the Passbolt resource in `PASSBOLT_RESOURCE_ID_LOYALTY` instead of the staging
+one, but still writes it to `.env.stg`, so the bundle id, Firebase config and
+signing stay exactly those of staging. A loyalty build installed over a plain
+staging build replaces it.
+
+- A non-default profile only works with `environment: staging`; the run fails in
+  its first steps otherwise, and also when the secret is missing (it never falls
+  back to the plain staging env).
+- The loyalty resource must hold a **complete** env, not a diff. When staging gets
+  a new key, add it to the loyalty resource too (the app's build guard fails early
+  on a missing required key).
+- The Passbolt drift check is skipped for a profile build, since its baseline is
+  the plain staging env.
+- Job and artifact names carry the profile (for example
+  `android-maestro-staging-loyalty-<run_id>`). Drive and Diawi file names come
+  from the app repo's Fastfile and do not. **Drive files are overwritten:** the
+  Fastfile updates a same-named file in place, so on the same day a Maestro run
+  for another environment/profile (Android `app-release.apk`; iOS `SSP*.app.zip`
+  for staging and loyalty) replaces the previous one under
+  `PROJECT_NAME/maestro/<DDMMYYYY>/`, and the Mattermost link then points at
+  whichever run finished last. Internal Testing does the same with `staging.ipa`
+  per branch. When both variants are built close together, take the file from the
+  run's GitHub artifact instead of the Drive link.
+- TestFlight and AAB do not take a profile.
+
+To add a profile: add a branch to `.github/scripts/resolve-env-profile.sh`, an
+input for its secret on `check-env-profile`, an option in `internal-testing.yml`
+and `maestro.yml`, the secret itself, and a case in
+`tests/resolve-env-profile.test.sh` (run it with
+`bash tests/resolve-env-profile.test.sh`).
 
 ---
 

@@ -30,6 +30,13 @@ inputs:
   passbolt-resource-id-production:
     description: Passbolt resource id holding the production .env content.
     required: true
+  passbolt-resource-id-override:
+    description: >-
+      Replaces the staging resource for a non-default env profile (see the
+      check-env-profile action). The fetched content is still written to
+      .env.stg, and the drift check is skipped. Leave empty for a normal build.
+    required: false
+    default: ""
   env-file-baseline:
     description: >-
       Known-good env content for this environment (pass the legacy ENV_FILE
@@ -63,12 +70,19 @@ runs:
         PASSBOLT_PASSPHRASE: ${{ inputs.passbolt-passphrase }}
         PASSBOLT_RESOURCE_ID_STAGING: ${{ inputs.passbolt-resource-id-staging }}
         PASSBOLT_RESOURCE_ID_PRODUCTION: ${{ inputs.passbolt-resource-id-production }}
+        PASSBOLT_RESOURCE_ID_OVERRIDE: ${{ inputs.passbolt-resource-id-override }}
       run: |
         # `required: true` on composite-action inputs is advisory only —
         # enforce it for real so a missing secret fails with the actual cause.
         if [ -z "$PASSBOLT_BASE_URL" ] || [ -z "$PASSBOLT_USER_ID" ] || [ -z "$PASSBOLT_PRIVATE_KEY_ARMORED" ] || [ -z "$PASSBOLT_PASSPHRASE" ] || [ -z "$PASSBOLT_RESOURCE_ID_STAGING" ] || [ -z "$PASSBOLT_RESOURCE_ID_PRODUCTION" ]; then
           echo "::error::PASSBOLT_* secrets are missing or empty — configure the repository secrets listed in the README (Secrets section)."
           exit 1
+        fi
+        # A non-default env profile swaps the staging resource; the script
+        # still writes .env.stg. Never print the id.
+        if [ -n "$PASSBOLT_RESOURCE_ID_OVERRIDE" ]; then
+          export PASSBOLT_RESOURCE_ID_STAGING="$PASSBOLT_RESOURCE_ID_OVERRIDE"
+          echo "Using profile resource override for the staging env."
         fi
         # Workflows say staging|live; the script says staging|production.
         if [ "$BUILD_ENV" = "staging" ]; then ENV_NAME=staging; else ENV_NAME=production; fi
@@ -80,8 +94,11 @@ runs:
     # repurposed as a manually-maintained baseline now that Passbolt is the
     # real source). continue-on-error guarantees a bug here can never fail a
     # build — this step is pure observability.
+    # Skipped for a profile override: the baseline is the plain staging env, so
+    # a profile env would report drift on every build.
     - name: Check Passbolt drift vs known-good baseline
       id: passbolt-drift
+      if: inputs.passbolt-resource-id-override == ''
       shell: bash
       continue-on-error: true
       working-directory: real-code

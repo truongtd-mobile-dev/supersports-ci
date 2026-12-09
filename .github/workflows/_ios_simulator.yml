@@ -16,13 +16,18 @@ on:
         description: staging or live.
         required: true
         type: string
+      env_profile:
+        description: default or loyalty (loyalty is staging-only).
+        required: false
+        type: string
+        default: default
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: iOS simulator (${{ inputs.environment }})
+    name: iOS simulator (${{ inputs.environment }}${{ inputs.env_profile != 'default' && format(' / {0}', inputs.env_profile) || '' }})
     # Same pin as _ios.yml, sharing the MACOS_RUNNER_IMAGE repo variable. This
     # job also runs Select Xcode against XCODE_VERSION below, so leaving it on
     # `macos-latest` would let a GitHub-side rollover break the maestro lane
@@ -41,6 +46,16 @@ jobs:
     steps:
       - name: Checkout CI repo
         uses: actions/checkout@v5
+
+      # Fails fast, before any slow step, on an invalid (environment, profile)
+      # pair or a missing profile secret.
+      - name: Check env profile
+        id: env-profile
+        uses: ./.github/actions/check-env-profile
+        with:
+          environment: ${{ inputs.environment }}
+          env-profile: ${{ inputs.env_profile }}
+          loyalty-resource-id: ${{ secrets.PASSBOLT_RESOURCE_ID_LOYALTY }}
 
       # Same single-source expression as _ios.yml — bump the XCODE_VERSION
       # repo variable to move every workflow at once.
@@ -74,6 +89,7 @@ jobs:
           passbolt-passphrase: ${{ secrets.PASSBOLT_PASSPHRASE }}
           passbolt-resource-id-staging: ${{ secrets.PASSBOLT_RESOURCE_ID_STAGING }}
           passbolt-resource-id-production: ${{ secrets.PASSBOLT_RESOURCE_ID_PRODUCTION }}
+          passbolt-resource-id-override: ${{ steps.env-profile.outputs.resource-id-override }}
           env-file-baseline: ${{ secrets.ENV_FILE }}
           notification-webhook-url: ${{ secrets.NOTIFICATION_WEBHOOK_URL }}
           project-name: ${{ vars.PROJECT_NAME }}
@@ -118,7 +134,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v6
         with:
-          name: maestro-sim-${{ inputs.environment }}-${{ github.run_id }}
+          name: maestro-sim-${{ inputs.environment }}${{ inputs.env_profile != 'default' && format('-{0}', inputs.env_profile) || '' }}-${{ github.run_id }}
           path: real-code/ios/DerivedData/Build/Products/Release-iphonesimulator/*.app.zip
           retention-days: 7
           if-no-files-found: warn

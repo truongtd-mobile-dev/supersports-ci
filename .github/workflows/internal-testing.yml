@@ -19,6 +19,14 @@ on:
         options:
           - staging
           - live
+      env_profile:
+        description: Env profile. loyalty builds staging with the loyalty env (staging only).
+        required: true
+        type: choice
+        default: default
+        options:
+          - default
+          - loyalty
 
 permissions:
   contents: read
@@ -26,7 +34,7 @@ permissions:
 # Queue rather than cancel: a mid-build cancellation can leave Gradle daemons
 # and caches in an inconsistent state.
 concurrency:
-  group: internal-${{ github.event.inputs.environment }}-${{ github.event.inputs.branch }}
+  group: internal-${{ github.event.inputs.environment }}-${{ github.event.inputs.env_profile }}-${{ github.event.inputs.branch }}
   cancel-in-progress: false
 
 jobs:
@@ -36,6 +44,7 @@ jobs:
       branch: ${{ github.event.inputs.branch }}
       environment: ${{ github.event.inputs.environment }}
       kind: adhoc
+      env_profile: ${{ github.event.inputs.env_profile }}
     secrets: inherit
 
   android:
@@ -44,4 +53,5 @@ jobs:
       branch: ${{ github.event.inputs.branch }}
       environment: ${{ github.event.inputs.environment }}
       kind: apk
+      env_profile: ${{ github.event.inputs.env_profile }}
     secrets: inherit

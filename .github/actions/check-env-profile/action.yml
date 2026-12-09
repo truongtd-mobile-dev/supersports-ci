@@ -1,0 +1,37 @@
+name: Check env profile
+description: >-
+  Validate the (environment, env profile) pair and resolve the Passbolt
+  resource id to use for a non-default profile. Run it right after checking
+  out this repo so an invalid combination fails before any slow step. The
+  logic lives in .github/scripts/resolve-env-profile.sh (tested by
+  tests/resolve-env-profile.test.sh).
+
+inputs:
+  environment:
+    description: staging or live.
+    required: true
+  env-profile:
+    description: default or loyalty. Non-default profiles are staging-only.
+    required: false
+    default: default
+  loyalty-resource-id:
+    description: Passbolt resource id for the loyalty profile (secret PASSBOLT_RESOURCE_ID_LOYALTY).
+    required: false
+    default: ""
+
+outputs:
+  resource-id-override:
+    description: Passbolt resource id replacing the staging one; empty for the default profile.
+    value: ${{ steps.resolve.outputs.override }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve env profile
+      id: resolve
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        ENV_PROFILE: ${{ inputs.env-profile }}
+        LOYALTY_RESOURCE_ID: ${{ inputs.loyalty-resource-id }}
+      run: bash "$GITHUB_ACTION_PATH/../../scripts/resolve-env-profile.sh"

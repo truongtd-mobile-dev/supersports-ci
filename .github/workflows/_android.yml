@@ -23,13 +23,18 @@ on:
         description: apk or aab.
         required: true
         type: string
+      env_profile:
+        description: default or loyalty (loyalty is staging-only).
+        required: false
+        type: string
+        default: default
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Android ${{ inputs.kind }} (${{ inputs.environment }})
+    name: Android ${{ inputs.kind }} (${{ inputs.environment }}${{ inputs.env_profile != 'default' && format(' / {0}', inputs.env_profile) || '' }})
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
     timeout-minutes: 90
@@ -47,6 +52,16 @@ jobs:
       # real-code/ by the checkout-source action below.
       - name: Checkout CI repo
         uses: actions/checkout@v5
+
+      # Fails fast, before any slow step, on an invalid (environment, profile)
+      # pair or a missing profile secret.
+      - name: Check env profile
+        id: env-profile
+        uses: ./.github/actions/check-env-profile
+        with:
+          environment: ${{ inputs.environment }}
+          env-profile: ${{ inputs.env_profile }}
+          loyalty-resource-id: ${{ secrets.PASSBOLT_RESOURCE_ID_LOYALTY }}
 
       # Runner spec, logged so build-time regressions can be read against the
       # hardware that produced them (GitHub changes hosted runner sizes without
@@ -82,6 +97,7 @@ jobs:
           passbolt-passphrase: ${{ secrets.PASSBOLT_PASSPHRASE }}
           passbolt-resource-id-staging: ${{ secrets.PASSBOLT_RESOURCE_ID_STAGING }}
           passbolt-resource-id-production: ${{ secrets.PASSBOLT_RESOURCE_ID_PRODUCTION }}
+          passbolt-resource-id-override: ${{ steps.env-profile.outputs.resource-id-override }}
           env-file-baseline: ${{ secrets.ENV_FILE }}
           notification-webhook-url: ${{ secrets.NOTIFICATION_WEBHOOK_URL }}
           project-name: ${{ vars.PROJECT_NAME }}
@@ -190,7 +206,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v6
         with:
-          name: android-${{ inputs.kind }}-${{ inputs.environment }}-${{ github.run_id }}
+          name: android-${{ inputs.kind }}-${{ inputs.environment }}${{ inputs.env_profile != 'default' && format('-{0}', inputs.env_profile) || '' }}-${{ github.run_id }}
           path: |
             real-code/android/app/build/outputs/apk/release/*.apk
             real-code/android/app/build/outputs/bundle/release/*.aab

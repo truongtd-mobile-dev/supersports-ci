@@ -1,10 +1,11 @@
 name: Maestro test build (iOS simulator .app + Android APK)
 
-# One dispatch builds both Maestro artifacts for live in parallel: an iOS
-# simulator .app (zipped) and an Android Release APK, both with the Braze REST
-# layer disabled (DISABLE_BRAZE, set by the simulator_test / apk_test lanes).
-# Artifacts upload to Drive under PROJECT_NAME/maestro/<DDMMYYYY>. Always live —
-# this is a QA automation build, not a release.
+# One dispatch builds both Maestro artifacts in parallel: an iOS simulator .app
+# (zipped) and an Android Release APK, both with the Braze REST layer disabled
+# (DISABLE_BRAZE, set by the simulator_test / apk_test lanes). Artifacts upload
+# to Drive under PROJECT_NAME/maestro/<DDMMYYYY>. Defaults to live; pick staging
+# (optionally with env_profile=loyalty) to test the staging app. This is a QA
+# automation build, not a release.
 
 on:
   workflow_dispatch:
@@ -13,6 +14,22 @@ on:
         description: Branch to build from Gitea.
         required: true
         default: develop
+      environment:
+        description: Environment.
+        required: true
+        type: choice
+        default: live
+        options:
+          - live
+          - staging
+      env_profile:
+        description: Env profile. loyalty builds staging with the loyalty env (staging only).
+        required: true
+        type: choice
+        default: default
+        options:
+          - default
+          - loyalty
 
 permissions:
   contents: read
@@ -20,7 +37,7 @@ permissions:
 # Queue rather than cancel: a mid-build cancellation can leave Gradle daemons
 # and caches in an inconsistent state.
 concurrency:
-  group: maestro-${{ github.event.inputs.branch }}
+  group: maestro-${{ github.event.inputs.environment }}-${{ github.event.inputs.env_profile }}-${{ github.event.inputs.branch }}
   cancel-in-progress: false
 
 jobs:
@@ -28,13 +45,15 @@ jobs:
     uses: ./.github/workflows/_ios_simulator.yml
     with:
       branch: ${{ github.event.inputs.branch }}
-      environment: live
+      environment: ${{ github.event.inputs.environment }}
+      env_profile: ${{ github.event.inputs.env_profile }}
     secrets: inherit
 
   android:
     uses: ./.github/workflows/_android.yml
     with:
       branch: ${{ github.event.inputs.branch }}
-      environment: live
+      environment: ${{ github.event.inputs.environment }}
       kind: maestro
+      env_profile: ${{ github.event.inputs.env_profile }}
     secrets: inherit

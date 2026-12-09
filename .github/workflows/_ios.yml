@@ -20,13 +20,18 @@ on:
         description: adhoc or testflight.
         required: true
         type: string
+      env_profile:
+        description: default or loyalty (loyalty is staging-only).
+        required: false
+        type: string
+        default: default
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: iOS ${{ inputs.kind }} (${{ inputs.environment }})
+    name: iOS ${{ inputs.kind }} (${{ inputs.environment }}${{ inputs.env_profile != 'default' && format(' / {0}', inputs.env_profile) || '' }})
     # Pin the runner image through the MACOS_RUNNER_IMAGE repo variable
     # (Settings -> Actions -> Variables) so a GitHub-side `macos-latest` rollover
     # cannot silently change the preinstalled Xcode set under the Select Xcode
@@ -49,6 +54,16 @@ jobs:
       # real-code/ by the checkout-source action below.
       - name: Checkout CI repo
         uses: actions/checkout@v5
+
+      # Fails fast, before any slow step, on an invalid (environment, profile)
+      # pair or a missing profile secret.
+      - name: Check env profile
+        id: env-profile
+        uses: ./.github/actions/check-env-profile
+        with:
+          environment: ${{ inputs.environment }}
+          env-profile: ${{ inputs.env_profile }}
+          loyalty-resource-id: ${{ secrets.PASSBOLT_RESOURCE_ID_LOYALTY }}
 
       # Runner spec, logged so build-time regressions can be read against the
       # hardware that produced them (GitHub changes hosted runner sizes without
@@ -114,6 +129,7 @@ jobs:
           passbolt-passphrase: ${{ secrets.PASSBOLT_PASSPHRASE }}
           passbolt-resource-id-staging: ${{ secrets.PASSBOLT_RESOURCE_ID_STAGING }}
           passbolt-resource-id-production: ${{ secrets.PASSBOLT_RESOURCE_ID_PRODUCTION }}
+          passbolt-resource-id-override: ${{ steps.env-profile.outputs.resource-id-override }}
           env-file-baseline: ${{ secrets.ENV_FILE }}
           notification-webhook-url: ${{ secrets.NOTIFICATION_WEBHOOK_URL }}
           project-name: ${{ vars.PROJECT_NAME }}
@@ -199,7 +215,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v6
         with:
-          name: ipa-${{ inputs.environment }}-${{ inputs.kind }}-${{ github.run_id }}
+          name: ipa-${{ inputs.environment }}-${{ inputs.kind }}${{ inputs.env_profile != 'default' && format('-{0}', inputs.env_profile) || '' }}-${{ github.run_id }}
           path: real-code/ios/build/*.ipa
           retention-days: 7
           if-no-files-found: warn
