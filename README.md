@@ -15,7 +15,7 @@ Four `workflow_dispatch` workflows appear in the **Actions** tab:
 | Workflow | File | Inputs | Produces |
 |---|---|---|---|
 | **Internal Testing** | `internal-testing.yml` | `branch`, `environment` (staging\|live), `env_profile` (default\|loyalty) | iOS ad-hoc IPA + Android APK in parallel |
-| **TestFlight** | `testflight.yml` | `branch`, `environment` (staging\|live) | iOS TestFlight upload |
+| **TestFlight** | `testflight.yml` | `branch`, `environment` (staging\|live), `env_profile` (default\|loyalty) | iOS TestFlight upload |
 | **AAB** | `aab.yml` | `branch` | Android App Bundle (always live) |
 | **Maestro** | `maestro.yml` | `branch`, `environment` (live\|staging, default live), `env_profile` (default\|loyalty) | iOS simulator `.app` + Android APK (arm64 + x86_64, runs on emulators), uploaded to Drive |
 
@@ -145,7 +145,7 @@ degrades to permanently-cold (but green) builds.
 
 ## Env Profiles
 
-`env_profile` (Internal Testing and Maestro) builds the **staging** app with a
+`env_profile` (Internal Testing, TestFlight and Maestro) builds the **staging** app with a
 different `.env`. `default` is the normal build. `loyalty` fetches the env from
 the Passbolt resource in `PASSBOLT_RESOURCE_ID_LOYALTY` instead of the staging
 one, but still writes it to `.env.stg`, so the bundle id, Firebase config and
@@ -170,11 +170,15 @@ staging build replaces it.
   whichever run finished last. Internal Testing does the same with `staging.ipa`
   per branch. When both variants are built close together, take the file from the
   run's GitHub artifact instead of the Drive link.
-- TestFlight and AAB do not take a profile.
+- A TestFlight build with a profile uses the staging bundle id, so it lands on
+  the same App Store Connect record as a plain staging build. Testers tell them
+  apart only by build number, and installing one replaces the other. The upload
+  cannot be fully withdrawn once it is on App Store Connect.
+- AAB does not take a profile.
 
 To add a profile: add a branch to `.github/scripts/resolve-env-profile.sh`, an
-input for its secret on `check-env-profile`, an option in `internal-testing.yml`
-and `maestro.yml`, the secret itself, and a case in
+input for its secret on `check-env-profile`, an option in `internal-testing.yml`,
+`testflight.yml` and `maestro.yml`, the secret itself, and a case in
 `tests/resolve-env-profile.test.sh` (run it with
 `bash tests/resolve-env-profile.test.sh`).
 

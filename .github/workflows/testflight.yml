@@ -3,6 +3,8 @@ name: TestFlight (iOS)
 # Builds and submits an iOS build to TestFlight for the chosen environment.
 # The staging bundle id (th.co.supersports.app-spf-staging) has its own App
 # Store Connect record, so staging TestFlight uploads are supported too.
+# env_profile=loyalty builds staging with the loyalty env (staging only); the
+# build lands on the same App Store Connect record as a plain staging build.
 
 on:
   workflow_dispatch:
@@ -19,14 +21,24 @@ on:
         options:
           - staging
           - live
+      env_profile:
+        description: Env profile. loyalty builds staging with the loyalty env (staging only).
+        required: true
+        type: choice
+        default: default
+        options:
+          - default
+          - loyalty
 
 permissions:
   contents: read
 
-# Cancel an in-flight TestFlight run for the same env when a newer one starts —
-# only the latest upload matters, and there are no Gradle daemons to corrupt.
+# Cancel an in-flight TestFlight run for the same env and profile when a newer
+# one starts — only the latest upload matters, and there are no Gradle daemons
+# to corrupt. The profile is in the key so a loyalty run never cancels a plain
+# staging run.
 concurrency:
-  group: testflight-${{ github.event.inputs.environment }}-${{ github.event.inputs.branch }}
+  group: testflight-${{ github.event.inputs.environment }}-${{ github.event.inputs.env_profile }}-${{ github.event.inputs.branch }}
   cancel-in-progress: true
 
 jobs:
@@ -36,4 +48,5 @@ jobs:
       branch: ${{ github.event.inputs.branch }}
       environment: ${{ github.event.inputs.environment }}
       kind: testflight
+      env_profile: ${{ github.event.inputs.env_profile }}
     secrets: inherit
