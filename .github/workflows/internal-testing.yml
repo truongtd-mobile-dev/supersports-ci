@@ -1,7 +1,7 @@
 name: Internal Testing (iOS adhoc + Android APK)
 
-# One dispatch builds both platforms for the chosen environment in parallel:
-# an ad-hoc IPA (iOS) and a release APK (Android). For TestFlight use
+# One dispatch runs three builds for the chosen environment in parallel: an
+# ad-hoc IPA (iOS), a device APK and an x86_64 emulator APK (Android). For TestFlight use
 # testflight.yml; for a Play Store AAB use aab.yml.
 
 on:
@@ -44,4 +44,13 @@ jobs:
       branch: ${{ github.event.inputs.branch }}
       environment: ${{ github.event.inputs.environment }}
       kind: apk
+    secrets: inherit
+
+  # x86_64 APK for the auto-test emulators.
+  android-emulator:
+    uses: ./.github/workflows/_android.yml
+    with:
+      branch: ${{ github.event.inputs.branch }}
+      environment: ${{ github.event.inputs.environment }}
+      kind: apk_emulator
     secrets: inherit

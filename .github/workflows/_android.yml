@@ -20,7 +20,7 @@ on:
         required: true
         type: string
       kind:
-        description: apk or aab.
+        description: apk, apk_emulator, aab or maestro.
         required: true
         type: string
 
@@ -130,8 +130,10 @@ jobs:
           # No restore-keys on purpose: a partial restore always reports
           # PREBUILD_CACHE_HIT=false, so `expo prebuild --clean` wipes whatever
           # was just downloaded — an exact hit is the only restore worth paying for.
+          # The emulator build has its own key: the tree holds compiled native code
+          # per ABI, and an exact hit is never re-saved.
           path: real-code/android
-          key: android-build-v2-${{ inputs.environment }}-${{ hashFiles('real-code/app.config.js', 'real-code/app.json', 'real-code/plugins/**', 'real-code/patches/**', 'real-code/yarn.lock', 'real-code/assets/logo-app/**', 'real-code/assets/braze/**', 'real-code/assets/checkout/**', 'real-code/firebase/**', 'real-code/.env.stg', 'real-code/.env.live') }}
+          key: android-build-v2-${{ inputs.kind == 'apk_emulator' && 'x86_64-' || '' }}${{ inputs.environment }}-${{ hashFiles('real-code/app.config.js', 'real-code/app.json', 'real-code/plugins/**', 'real-code/patches/**', 'real-code/yarn.lock', 'real-code/assets/logo-app/**', 'real-code/assets/braze/**', 'real-code/assets/checkout/**', 'real-code/firebase/**', 'real-code/.env.stg', 'real-code/.env.live') }}
 
       - name: Write Android keystore (live)
         if: inputs.environment == 'live'
